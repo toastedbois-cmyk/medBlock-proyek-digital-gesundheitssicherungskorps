@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedBlock Explorer - Ledger Audit</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Gaya khusus untuk halaman Terminal Explorer */
+        body {
+            background: #141b24;
+            color: #A7F3D0; /* Teks hijau ala terminal */
+            font-family: 'Courier New', Courier, monospace;
+            display: block; /* Mengesampingkan flex dari style global */
+        }
+        .explorer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid #334155;
+            background: #0F172A;
+        }
+        .explorer-header h2 {
+            color: white;
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .explorer-header button {
+            margin: 4px;
+        }
+        .explorer-container {
+            padding: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        pre {
+            background: #000000;
+            padding: 1.5rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            border: 1px solid #334155;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+        .btn-terminal {
+            background: transparent;
+            border: 1px solid var(--teal-accent);
+            color: var(--teal-accent);
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        .btn-terminal:hover {
+            background: var(--teal-accent);
+            color: #000;
+        }
+        .btn-danger {
+            border-color: var(--danger-red);
+            color: var(--danger-red);
+        }
+        .btn-danger:hover {
+            background: var(--danger-red);
+            color: white;
+        }
+        
+        /* Pewarnaan Syntax JSON */
+        .keyword { color: #F87171; } /* Merah untuk Key */
+        .string { color: #A3E635; } /* Hijau untuk Value String */
+        .number { color: #60A5FA; } /* Biru untuk Angka */
+        .boolean { color: #FBBF24; } /* Kuning untuk Boolean */
+        .null { color: #9CA3AF; } /* Abu-abu untuk Null */
+    </style>
+</head>
+<body>
+
+    <div class="explorer-header">
+        <h2>Med<span class="text-teal">Block</span> Explorer (Node 1)</h2>
+        <div>
+            <button onclick="refreshLedger()" class="btn-terminal">🔄 Refresh Node</button>
+            <button onclick="clearLedger()" class="btn-terminal btn-danger" style="margin-left: 10px;">⚠️ Reset Network</button>
+            <button onclick="window.location.href='index.html'" class="btn-terminal" style="margin-left: 10px;">🏠 Kembali ke Portal</button>
+        </div>
+    </div>
+
+    <div class="explorer-container">
+        <p style="margin-bottom: 1rem; opacity: 0.8;">[INFO] Menampilkan log mentah (Raw JSON) dari rantai blok MedBlock. Data di bawah ini bersifat immutable dan merantai ke hash sebelumnya.</p>
+        <pre><code id="ledger-raw-data">Memuat ledger...</code></pre>
+    </div>
+
+<script>
+        // Fungsi merubah JSON menjadi tampilan Hexadecimal (Bytecode Simulation)
+        function stringToHex(str) {
+            return Array.from(new TextEncoder().encode(str))
+                .map(b => b.toString(16).padStart(2, '0'))
+                .join('');
+        }
+
+        // Fungsi canggih untuk memberikan warna pada teks JSON
+        function syntaxHighlight(json) {
+            if (typeof json != 'string') json = JSON.stringify(json, undefined, 2);
+            json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                var cls = 'number';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) cls = 'keyword';
+                    else cls = 'string';
+                } else if (/true|false/.test(match)) cls = 'boolean';
+                else if (/null/.test(match)) cls = 'null';
+                return '<span class="' + cls + '">' + match + '</span>';
+            });
+        }
+
+        let isHexMode = false; // Status mode tampilan
+
+        function refreshLedger() {
+            const data = localStorage.getItem('medblock_data');
+            const display = document.getElementById('ledger-raw-data');
+            
+            if (!data) {
+                display.innerHTML = '<span class="null">[!] Jaringan kosong. Belum ada blok yang ditambahkan.</span>';
+                return;
+            }
+
+            try {
+                if (isHexMode) {
+                    // Tampilkan sebagai Hex Bytecode (Real Ledger Simulation)
+                    const hexData = stringToHex(data);
+                    // Format agar terlihat seperti terminal Hex Dump (pecah per 64 karakter)
+                    const formattedHex = hexData.match(/.{1,64}/g).join('\n');
+                    display.innerHTML = `<span style="color: #60A5FA;">// Mode: Raw Hexadecimal Bytecode (Low-Level Storage)</span>\n<span style="color: #A7F3D0; opacity: 0.8; word-wrap: break-word;">0x${formattedHex}</span>`;
+                } else {
+                    // Tampilkan sebagai JSON biasa
+                    const parsedData = JSON.parse(data);
+                    display.innerHTML = `<span style="color: #60A5FA;">// Mode: Parsed JSON Payload (Human Readable)</span>\n${syntaxHighlight(parsedData)}`;
+                }
+            } catch (e) {
+                display.innerText = "Error parsing ledger data.";
+            }
+        }
+
+        // Tambahkan tombol Toggle Mode di Header
+        document.querySelector('.explorer-header div').insertAdjacentHTML('afterbegin', 
+            `<button onclick="toggleMode()" class="btn-terminal" style="margin-right: 10px; border-color: #FBBF24; color: #FBBF24;">🔀 Ganti Format Data (JSON/Hex)</button>`
+        );
+
+        function toggleMode() {
+            isHexMode = !isHexMode;
+            refreshLedger();
+        }
+
+        function clearLedger() {
+            if(confirm("PERINGATAN FATAL: Anda akan menghapus seluruh rantai blok kesehatan! Lanjutkan?")) {
+                localStorage.removeItem('medblock_data');
+                localStorage.removeItem('medblock_users_db'); 
+                localStorage.removeItem('medblock_network_nodes'); // Hapus node bayangan juga
+                refreshLedger();
+                alert("Jaringan MedBlock telah di-reset ke status awal (Genesis).");
+            }
+        }
+
+        // Jalankan saat pertama kali dibuka
+        refreshLedger();
+    </script>
+</body>
+</html>

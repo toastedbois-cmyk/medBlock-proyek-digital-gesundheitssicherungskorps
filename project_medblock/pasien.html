@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal Pasien - MedBlock</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .header-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+        .riwayat-item { background: white; padding: 1.5rem; border-radius: 8px; border-left: 4px solid var(--teal-accent); margin-bottom: 1rem; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header-nav">
+            <h2>Med<span class="text-teal">Block</span> Pasien</h2>
+            <button onclick="logout()" class="btn btn-outline" style="padding: 0.5rem 1rem; border-color: var(--danger-red); color: var(--danger-red);">Keluar</button>
+        </div>
+
+        <div class="grid-3">
+            <div class="card-glass">
+                <h3 style="margin-bottom: 0.5rem;">Identitas Kunci</h3>
+                <p id="user-email-display" style="font-family: monospace; color: var(--primary-blue); word-break: break-all; margin-bottom: 2rem;">memuat...</p>
+
+                <div style="border-top: 1px solid #CBD5E1; padding-top: 1.5rem;">
+                    <h3>Kontrol Akses</h3>
+                    <p style="font-size: 0.85rem; margin-bottom: 1rem;">Atur izin Rumah Sakit untuk menambah rekam medis ke rantai Anda.</p>
+                    <div class="switch-wrapper">
+                        <span class="switch-label">Izin Akses Smart Contract</span>
+                        <label class="toggle-switch"><input type="checkbox" id="toggle-akses" checked><span class="slider"></span></label>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column;">
+                <div id="security-status" class="security-status status-safe">Status Sistem: REKAM MEDIS AMAN TERVERIFIKASI</div>
+                <div class="list-card-glass">
+                    <h3 style="margin-bottom: 0rem;">Riwayat Rekam Medis</h3>
+                    <div id="riwayat-container"><p style="text-align: center; color: #64748B;">Mengambil data ledger...</p></div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            async function sha256(message) {
+                const msgBuffer = new TextEncoder().encode(message);
+                const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+                return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+
+            async function validateSession() {
+                const currentUser = localStorage.getItem('medblock_active_user');
+                const currentToken = localStorage.getItem('medblock_session_token');
+                const db = JSON.parse(localStorage.getItem('medblock_users_db')) || {};
+
+                if (!currentUser || !currentToken || !db[currentUser]) { kickUser(); return; }
+
+                const expectedToken = await sha256(currentUser + ":" + db[currentUser] + ":medblock_secret_salt_2026");
+                if (currentToken !== expectedToken) { kickUser(); }
+            }
+
+            function kickUser() {
+                alert("🔒 AKSES DITOLAK: Sesi tidak sah atau percobaan pembajakan terdeteksi! Mengamankan portal...");
+                localStorage.removeItem('medblock_active_user'); localStorage.removeItem('medblock_session_token');
+                window.location.href = 'index.html';
+            }
+
+            validateSession();
+
+            function logout() {
+                localStorage.removeItem('medblock_active_user'); localStorage.removeItem('medblock_session_token');
+                window.location.href = 'index.html';
+            }
+        </script>
+        <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedBlock - Kedaulatan Data</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { margin: 0; padding: 0; position: relative; min-height: 100vh; }
+        body::before {
+            content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to right, rgba(255, 255, 255, 1) 10%, rgba(255, 255, 255, 0) 90%), url('pexels-thirdman-7659688.jpg');
+            background-size: cover; background-position: center; z-index: -3;
+        }
+        .wave-bg {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: auto; z-index: -1; pointer-events: none;
+            -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0));
+            mask-image: linear-gradient(to top, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0));
+        }
+        .split-container { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; width: 100%; }
+        .hero-section { display: flex; flex-direction: column; justify-content: center; padding: 4rem; }
+        .hero-section h1 { font-size: 3.5rem; line-height: 1.1; margin-bottom: 1.5rem; }
+        .features-list { list-style: none; margin-top: 2rem; }
+        .feature-item { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.2rem; font-weight: 500; font-size: 1.1rem; }
+        .feature-icon { width: 24px; height: 24px; background-color: var(--teal-accent); border-radius: 50%; flex-shrink: 0; }
+        .login-section { display: flex; justify-content: center; align-items: center; padding: 2rem; }
+        .login-card { width: 100%; max-width: 420px; }
+        @media (max-width: 992px) { .split-container { grid-template-columns: 1fr; } .hero-section { text-align: center; padding: 3rem 2rem; } .feature-item { justify-content: center; } }
+    </style>
+</head>
+<body>
+    <svg class="wave-bg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320">
+        <path fill="#0099ff" fill-opacity="1" d="M0,224L48,229.3C96,235,192,245,288,229.3C384,213,480,171,576,144C672,117,768,107,864,128C960,149,1056,203,1152,224C1248,245,1344,235,1392,229.3L1440,224L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path>
+    </svg>
+
+    <div class="split-container">
+        <section class="hero-section">
+            <h1>Med<span class="text-teal">Block</span>: Kedaulatan Data Kesehatan di Tangan Anda</h1>
+            <p style="font-size: 1.2rem; opacity: 0.9;">Platform manajemen rekam medis masa depan dengan blockchain.</p>
+            <ul class="features-list">
+                <li class="feature-item"><div class="feature-icon"></div><span>Desentralisasi Identitas (Self-Sovereign Identity)</span></li>
+                <li class="feature-item"><div class="feature-icon"></div><span>Data Immutable & Anti-Manipulasi</span></li>
+                <li class="feature-item"><div class="feature-icon"></div><span>Inklusivitas Layanan Kesehatan Masyarakat</span></li>
+            </ul>
+        </section>
+
+        <section class="login-section">
+            <div class="card-glass login-card">
+                <h2 class="text-center">Selamat Datang Kembali</h2>
+                <p class="text-center mb-1" style="font-size: 0.9rem;">Masuk ke portal aman MedBlock</p>
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label for="email">Email Pasien / ID Dokter</label>
+                        <input type="email" id="email" placeholder="nama@provider.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="password">Kata Sandi</label>
+                        <input type="password" id="password" placeholder="Enter password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Masuk Sistem</button>
+                </form>
+                <p id="loginMessage" style="margin-top: 1rem; font-size: 0.85rem; text-align: center; display: none;"></p>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // FUNGSI KRIPTOGRAFI UNTUK LOGIN
+        async function sha256(message) {
+            const msgBuffer = new TextEncoder().encode(message);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+            return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const email = document.getElementById('email').value.toLowerCase();
+            const password = document.getElementById('password').value;
+            const messageArea = document.getElementById('loginMessage');
+            
+            // HASH PASSWORD SEBELUM DIPROSES
+            const passwordHash = await sha256(password);
+            
+            let userDB = JSON.parse(localStorage.getItem('medblock_users_db')) || {};
+
+            if (userDB[email]) {
+                if (userDB[email] !== passwordHash) {
+                    messageArea.style.display = "block"; messageArea.style.color = "var(--danger-red)";
+                    messageArea.innerText = "❌ Akses Ditolak: Kata sandi salah."; return;
+                }
+            } else {
+                userDB[email] = passwordHash; 
+                localStorage.setItem('medblock_users_db', JSON.stringify(userDB));
+            }
+
+            // ANTI HIJACKING: Token Sesi Menggunakan Salted Hash
+            const sessionToken = await sha256(email + ":" + passwordHash + ":medblock_secret_salt_2026"); 
+
+            localStorage.setItem('medblock_active_user', email);
+            localStorage.setItem('medblock_session_token', sessionToken);
+            
+            if (email.includes('dokter')) {
+                messageArea.style.display = "block"; messageArea.style.color = "var(--primary-blue)";
+                messageArea.innerText = "✔️ Mengautentikasi Kunci Dokter... Mohon tunggu.";
+                setTimeout(() => { window.location.href = 'dokter.html'; }, 1000);
+            } else {
+                messageArea.style.display = "block"; messageArea.style.color = "var(--success-green)";
+                messageArea.innerText = "✔️ Menginisialisasi Dompet Pasien... Mohon tunggu.";
+                setTimeout(() => { window.location.href = 'pasien.html'; }, 1000);
+            }
+        });
+    </script>
+</body>
+</html>
